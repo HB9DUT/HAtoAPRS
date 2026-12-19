@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import timedelta
-from unittest.mock import MagicMock
+import threading
+from unittest.mock import MagicMock, patch
 
 import aprslib.exceptions
 from freezegun.api import FrozenDateTimeFactory
@@ -133,3 +135,31 @@ async def test_press_send_failure_raises(
 
     with pytest.raises(HomeAssistantError, match="failed"):
         await _press(hass)
+
+
+async def test_press_during_send_reports_busy(hass: HomeAssistant) -> None:
+    """A press while a report is in flight says so instead of "failed"."""
+    hass.states.async_set(TRACKER, "unknown", {"source_type": "gps"})
+    entry = await _setup(hass)
+
+    sent: list[str] = []
+    release = threading.Event()
+
+    # A plain function, because the test harness runs mocks inline in the
+    # event loop instead of in an executor thread.
+    def _slow_send(*args: object) -> None:
+        sent.append(str(args[4]))
+        release.wait(5)
+
+    with patch("custom_components.aprs_send.sender.send_packet", _slow_send):
+        _set_position(hass, LAT0, LON0)
+        try:
+            async with asyncio.timeout(2):
+                while not sent:
+                    await asyncio.sleep(0.01)
+            with pytest.raises(HomeAssistantError, match="being sent right now"):
+                await entry.runtime_data.async_send_now()
+        finally:
+            release.set()
+        await hass.async_block_till_done()
+    assert len(sent) == 1

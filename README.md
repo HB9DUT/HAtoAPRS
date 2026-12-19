@@ -83,11 +83,11 @@ folder and restart.
 | Device tracker | – | the `device_tracker` entity to relay |
 | APRS-IS server | `rotate.aprs2.net` | |
 | APRS-IS port | `14580` | |
-| Comment | empty | free text, max. 43 characters |
+| Comment | `via HAtoAPRS` | free text, max. 43 characters |
 | Symbol table | `/` | `/` primary, `\` alternate |
 | Symbol code | `>` | `>` = car; see the APRS symbol table |
 | Minimum distance (m) | `100` | movement needed to trigger a report |
-| Minimum interval (s) | `30` | anti-jitter gap between two reports |
+| Minimum interval (s) | `30` | anti-jitter gap between two reports, also applies to retries after a failed send |
 | Heartbeat interval (s) | `600` | re-send without movement |
 | Speed unit of the tracker | `ms` | unit of the tracker's `speed` attribute: `ms` = m/s (Companion app and most HA trackers), `kmh`, `kn` (e.g. Traccar) or `mph` |
 
@@ -134,7 +134,8 @@ Each entry creates a device `APRS <callsign>` with these entities:
   attribute as `/A=nnnnnn` (feet) in the comment.
 - `button.aprs_<callsign>_send_position_now`: sends the last known position
   immediately, regardless of distance, interval or the switch. If no position
-  is known yet or the send fails, the press reports an error.
+  is known yet, another report is being sent at that moment or the send fails,
+  the press reports an error.
 
 All switches remember their state across restarts. The two "send ..." switches
 only affect the next report; they do not trigger one. If the tracker does not

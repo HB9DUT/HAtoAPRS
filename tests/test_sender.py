@@ -205,7 +205,7 @@ async def test_send_failure_is_logged_and_retried(
     freezer: FrozenDateTimeFactory,
     caplog,
 ) -> None:
-    """Network errors never raise; the next trigger retries."""
+    """Network errors never raise; the next fix after min_interval retries."""
     mock_send_packet.side_effect = aprslib.exceptions.ConnectionError("down")
     _set_position(hass, LAT0, LON0)
     entry = await _setup(hass)
@@ -213,9 +213,10 @@ async def test_send_failure_is_logged_and_retried(
     assert "could not reach APRS-IS" in caplog.text
     assert mock_send_packet.call_count == 1
 
-    # Nothing was ever sent successfully, so the next fix is sent at once
-    # regardless of distance or interval.
+    # Nothing was ever sent successfully, so the next fix after min_interval
+    # is sent regardless of distance.
     mock_send_packet.side_effect = None
+    freezer.tick(timedelta(seconds=31))
     _set_position(hass, LAT0 + 0.0001, LON0)
     await hass.async_block_till_done()
     assert mock_send_packet.call_count == 2
@@ -226,6 +227,49 @@ async def test_send_failure_is_logged_and_retried(
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
     assert "rejected login" in caplog.text
+
+
+async def test_failed_sends_respect_min_interval(
+    hass: HomeAssistant, mock_send_packet: MagicMock, freezer: FrozenDateTimeFactory
+) -> None:
+    """While the server is down, tracker updates retry once per min_interval."""
+    _set_position(hass, LAT0, LON0)
+    await _setup(hass)
+    assert mock_send_packet.call_count == 1
+
+    mock_send_packet.side_effect = aprslib.exceptions.ConnectionError("down")
+    freezer.tick(timedelta(seconds=31))
+    _set_position(hass, LAT0 + 0.002, LON0)
+    await hass.async_block_till_done()
+    assert mock_send_packet.call_count == 2
+
+    # The tracker keeps moving, but the failed attempt counts as well.
+    for step in (1, 2):
+        freezer.tick(timedelta(seconds=10))
+        _set_position(hass, LAT0 + 0.002 + step * 0.002, LON0)
+        await hass.async_block_till_done()
+    assert mock_send_packet.call_count == 2
+
+    mock_send_packet.side_effect = None
+    freezer.tick(timedelta(seconds=11))
+    _set_position(hass, LAT0 + 0.008, LON0)
+    await hass.async_block_till_done()
+    assert mock_send_packet.call_count == 3
+
+
+async def test_failed_first_send_respects_min_interval(
+    hass: HomeAssistant, mock_send_packet: MagicMock, freezer: FrozenDateTimeFactory
+) -> None:
+    """A failed initial report is not retried on every tracker update either."""
+    mock_send_packet.side_effect = aprslib.exceptions.ConnectionError("down")
+    _set_position(hass, LAT0, LON0)
+    await _setup(hass)
+    assert mock_send_packet.call_count == 1
+
+    freezer.tick(timedelta(seconds=10))
+    _set_position(hass, LAT0 + 0.002, LON0)
+    await hass.async_block_till_done()
+    assert mock_send_packet.call_count == 1
 
 
 async def test_unload_stops_everything(

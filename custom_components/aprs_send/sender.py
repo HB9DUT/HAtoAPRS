@@ -152,6 +152,7 @@ class AprsPositionSender:
         self._last_known: Fix | None = None
         self._last_sent: Position | None = None
         self._last_sent_at: datetime | None = None
+        self._last_attempt_at: datetime | None = None
         self._send_lock = asyncio.Lock()
         self._cancel_heartbeat: CALLBACK_TYPE | None = None
         self._stopped = False
@@ -272,32 +273,35 @@ class AprsPositionSender:
             _LOGGER.debug("%s: beaconing disabled, position noted only", self._callsign)
             return
 
-        if self._last_sent is None or self._last_sent_at is None:
-            await self._async_send(fix, "first valid position")
-            return
+        if self._last_sent is None:
+            reason = "first valid position"
+        else:
+            distance = haversine_m(*self._last_sent, *fix.position)
+            if distance < self._min_distance_m:
+                _LOGGER.debug(
+                    "%s: moved %.1f m (< %.0f m), not sending",
+                    self._callsign,
+                    distance,
+                    self._min_distance_m,
+                )
+                return
+            reason = f"moved {distance:.0f} m"
 
-        distance = haversine_m(*self._last_sent, *fix.position)
-        elapsed = dt_util.utcnow() - self._last_sent_at
+        # Measured from the last attempt, not the last success, so that an
+        # unreachable server is not contacted on every tracker update.
+        if self._last_attempt_at is not None:
+            elapsed = dt_util.utcnow() - self._last_attempt_at
+            if elapsed < self._min_interval:
+                _LOGGER.debug(
+                    "%s: %s but only %.0f s since last attempt (< %.0f s), not sending",
+                    self._callsign,
+                    reason,
+                    elapsed.total_seconds(),
+                    self._min_interval.total_seconds(),
+                )
+                return
 
-        if distance < self._min_distance_m:
-            _LOGGER.debug(
-                "%s: moved %.1f m (< %.0f m), not sending",
-                self._callsign,
-                distance,
-                self._min_distance_m,
-            )
-            return
-        if elapsed < self._min_interval:
-            _LOGGER.debug(
-                "%s: moved %.1f m but only %.0f s since last report (< %.0f s), not sending",
-                self._callsign,
-                distance,
-                elapsed.total_seconds(),
-                self._min_interval.total_seconds(),
-            )
-            return
-
-        await self._async_send(fix, f"moved {distance:.0f} m")
+        await self._async_send(fix, reason)
 
     async def _handle_heartbeat(self, _now: datetime) -> None:
         """Re-send the last known position once max_interval has elapsed."""
@@ -336,12 +340,18 @@ class AprsPositionSender:
         """Send the last known position immediately, on user request.
 
         Ignores the distance/interval thresholds and the beaconing switch.
-        Raises HomeAssistantError when no position is known or the send fails
-        so the caller (e.g. a button press) can surface it in the UI.
+        Raises HomeAssistantError when no position is known, another report is
+        being sent or the send fails, so the caller (e.g. a button press) can
+        surface it in the UI.
         """
         if self._last_known is None:
             raise HomeAssistantError(
                 f"{self._callsign}: no position known yet for {self._entity_id}"
+            )
+        if self._send_lock.locked():
+            raise HomeAssistantError(
+                f"{self._callsign}: another position report is being sent right now, "
+                "try again in a moment"
             )
         if not await self._async_send(self._last_known, "manual", force=True):
             raise HomeAssistantError(
@@ -420,6 +430,7 @@ class AprsPositionSender:
                     reason,
                 )
             finally:
+                self._last_attempt_at = dt_util.utcnow()
                 # Success or failure: refresh/retry after max_interval.
                 self._schedule_heartbeat()
             return success
