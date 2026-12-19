@@ -46,26 +46,28 @@ of them side by side, for example one for the car and one for the phone.
   ignoring the thresholds and the switch.
 - Multiple entries (different callsign/tracker pairs) can run in parallel.
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
-### HACS (recommended)
+### Marketplace (recommended)
 
-1. In Home Assistant open **HACS**.
+Requires Home Assistant 2026.11 or newer, where the Marketplace is built in.
+
+1. In Home Assistant open **Settings → Marketplace**.
 2. Search for **APRS Position Sender** and install it.
-3. Restart Home Assistant.
+3. Restart Home Assistant if it asks you to.
 
-### HACS custom repository (fallback)
+### HACS (older Home Assistant versions)
 
-If the integration does not show up in the HACS search yet:
-
-1. In HACS open the three-dot menu (top right) → **Custom repositories**.
-2. Add `https://github.com/HB9DUT/HAtoAPRS`, category **Integration**.
-3. Search for **APRS Position Sender** in HACS, install it and restart Home Assistant.
+Before 2026.11 the same catalog is available through
+[HACS](https://hacs.xyz): search for **APRS Position Sender** there, install it
+and restart Home Assistant.
 
 ### Manual
 
 Copy `custom_components/aprs_send` into your `config/custom_components/`
 folder and restart.
+<!-- ha-marketplace:exclude-end -->
 
 ## Setup
 
