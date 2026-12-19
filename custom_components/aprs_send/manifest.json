@@ -4,11 +4,12 @@
   "categories": ["presence_location.trackers"],
   "codeowners": ["@HB9DUT"],
   "config_flow": true,
+  "connectivity": ["cloud"],
   "dependencies": [],
   "documentation": "https://github.com/HB9DUT/HAtoAPRS",
   "integration_type": "service",
   "iot_class": "cloud_push",
   "issue_tracker": "https://github.com/HB9DUT/HAtoAPRS/issues",
   "requirements": [],
-  "version": "1.1.0"
+  "version": "1.2.0"
 }

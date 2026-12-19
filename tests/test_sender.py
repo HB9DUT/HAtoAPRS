@@ -17,6 +17,7 @@ from custom_components.aprs_send.const import (
     CONF_COMMENT,
     CONF_ENTITY_ID,
     CONF_HOST,
+    CONF_MAX_AGE_MIN,
     CONF_MAX_INTERVAL_S,
     CONF_MIN_DISTANCE_M,
     CONF_MIN_INTERVAL_S,
@@ -37,7 +38,7 @@ PORT = 14580
 LAT0, LON0 = 46.9481, 7.4474
 
 
-def _entry() -> MockConfigEntry:
+def _entry(**extra: int) -> MockConfigEntry:
     return MockConfigEntry(
         domain=DOMAIN,
         unique_id=f"{CALLSIGN}_{TRACKER}",
@@ -51,6 +52,7 @@ def _entry() -> MockConfigEntry:
             CONF_MIN_DISTANCE_M: 100,
             CONF_MIN_INTERVAL_S: 30,
             CONF_MAX_INTERVAL_S: 600,
+            **extra,
         },
     )
 
@@ -61,8 +63,8 @@ def _set_position(hass: HomeAssistant, lat: float, lon: float) -> None:
     )
 
 
-async def _setup(hass: HomeAssistant) -> MockConfigEntry:
-    entry = _entry()
+async def _setup(hass: HomeAssistant, **extra: int) -> MockConfigEntry:
+    entry = _entry(**extra)
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
@@ -312,3 +314,77 @@ async def test_reload_does_not_double_track(
     await hass.async_block_till_done()
     # Exactly one more send, not two.
     assert mock_send_packet.call_count == 3
+
+
+async def _heartbeat(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
+    """Let one heartbeat interval pass."""
+    freezer.tick(timedelta(seconds=601))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+
+async def test_no_age_limit_by_default(
+    hass: HomeAssistant, mock_send_packet: MagicMock, freezer: FrozenDateTimeFactory
+) -> None:
+    """Without a limit the heartbeat goes on while the tracker is gone."""
+    _set_position(hass, LAT0, LON0)
+    await _setup(hass)
+    hass.states.async_set(TRACKER, "unavailable")
+    for _ in range(5):
+        await _heartbeat(hass, freezer)
+    assert mock_send_packet.call_count == 6
+
+
+async def test_outdated_position_pauses_heartbeat(
+    hass: HomeAssistant, mock_send_packet: MagicMock, freezer: FrozenDateTimeFactory
+) -> None:
+    """The heartbeat stops at the maximum age and resumes with the tracker."""
+    _set_position(hass, LAT0, LON0)
+    await _setup(hass, **{CONF_MAX_AGE_MIN: 15})
+    await _heartbeat(hass, freezer)  # 10 min old
+    assert mock_send_packet.call_count == 2
+    await _heartbeat(hass, freezer)  # 20 min old
+    await _heartbeat(hass, freezer)
+    assert mock_send_packet.call_count == 2
+
+    # The same position reported again changes nothing in the state machine,
+    # but proves that the tracker is alive.
+    freezer.tick(timedelta(seconds=300))
+    _set_position(hass, LAT0, LON0)
+    await _heartbeat(hass, freezer)
+    assert mock_send_packet.call_count == 3
+
+
+async def test_age_counts_from_last_report_before_unavailable(
+    hass: HomeAssistant, mock_send_packet: MagicMock, freezer: FrozenDateTimeFactory
+) -> None:
+    """Unchanged reports before the tracker went offline count as well."""
+    _set_position(hass, LAT0, LON0)
+    await _setup(hass, **{CONF_MAX_AGE_MIN: 15})
+    await _heartbeat(hass, freezer)
+    _set_position(hass, LAT0, LON0)
+    freezer.tick(timedelta(seconds=1))
+    hass.states.async_set(TRACKER, "unavailable")
+    await hass.async_block_till_done()
+    assert mock_send_packet.call_count == 2
+
+    await _heartbeat(hass, freezer)  # 20 min since the change, 10 since the report
+    assert mock_send_packet.call_count == 3
+    await _heartbeat(hass, freezer)
+    assert mock_send_packet.call_count == 3
+
+
+async def test_outdated_position_not_sent_on_enable_but_on_request(
+    hass: HomeAssistant, mock_send_packet: MagicMock, freezer: FrozenDateTimeFactory
+) -> None:
+    """Re-enabling respects the age limit, a manual send does not."""
+    _set_position(hass, LAT0, LON0)
+    entry = await _setup(hass, **{CONF_MAX_AGE_MIN: 15})
+    sender = entry.runtime_data
+    await sender.async_set_enabled(False)
+    freezer.tick(timedelta(minutes=20))
+    await sender.async_set_enabled(True)
+    assert mock_send_packet.call_count == 1
+
+    await sender.async_send_now()
+    assert mock_send_packet.call_count == 2

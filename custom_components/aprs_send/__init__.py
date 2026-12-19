@@ -13,7 +13,12 @@ from .sender import AprsPositionSender
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS: list[Platform] = [Platform.BUTTON, Platform.SWITCH]
+PLATFORMS: list[Platform] = [
+    Platform.BINARY_SENSOR,
+    Platform.BUTTON,
+    Platform.SENSOR,
+    Platform.SWITCH,
+]
 
 type AprsSendConfigEntry = ConfigEntry[AprsPositionSender]
 
@@ -45,6 +50,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: AprsSendConfigEntry) ->
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 
-async def _async_update_listener(hass: HomeAssistant, entry: AprsSendConfigEntry) -> None:
+async def _async_update_listener(
+    hass: HomeAssistant, entry: AprsSendConfigEntry
+) -> None:
     """Handle options update by reloading the entry."""
     await hass.config_entries.async_reload(entry.entry_id)

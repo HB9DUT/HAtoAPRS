@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 import logging
@@ -29,6 +30,7 @@ from .const import (
     CONF_COMMENT,
     CONF_ENTITY_ID,
     CONF_HOST,
+    CONF_MAX_AGE_MIN,
     CONF_MAX_INTERVAL_S,
     CONF_MIN_DISTANCE_M,
     CONF_MIN_INTERVAL_S,
@@ -39,6 +41,7 @@ from .const import (
     CONF_SYMBOL_TABLE,
     DEFAULT_COMMENT,
     DEFAULT_HOST,
+    DEFAULT_MAX_AGE_MIN,
     DEFAULT_MAX_INTERVAL_S,
     DEFAULT_MIN_DISTANCE_M,
     DEFAULT_MIN_INTERVAL_S,
@@ -148,10 +151,18 @@ class AprsPositionSender:
             seconds=int(config.get(CONF_MAX_INTERVAL_S, DEFAULT_MAX_INTERVAL_S))
         )
 
+        self._max_age: timedelta = timedelta(
+            minutes=int(config.get(CONF_MAX_AGE_MIN, DEFAULT_MAX_AGE_MIN))
+        )
+
         self._last_known: Fix | None = None
+        # When the tracker last reported _last_known, see _is_outdated().
+        self._last_known_at: datetime | None = None
         self._last_sent: Position | None = None
         self._last_sent_at: datetime | None = None
         self._last_attempt_at: datetime | None = None
+        self._last_error: str | None = None
+        self._status_listeners: list[Callable[[], None]] = []
         self._send_lock = asyncio.Lock()
         self._cancel_heartbeat: CALLBACK_TYPE | None = None
         self._stopped = False
@@ -191,6 +202,32 @@ class AprsPositionSender:
         """Include or omit the altitude in future reports."""
         self._send_altitude = value
 
+    @property
+    def last_sent_at(self) -> datetime | None:
+        """Return the time of the last successful report."""
+        return self._last_sent_at
+
+    @property
+    def last_attempt_at(self) -> datetime | None:
+        """Return the time of the last attempt, successful or not."""
+        return self._last_attempt_at
+
+    @property
+    def last_error(self) -> str | None:
+        """Return why the last attempt failed, or None if it succeeded."""
+        return self._last_error
+
+    @callback
+    def async_add_status_listener(self, listener: Callable[[], None]) -> CALLBACK_TYPE:
+        """Call listener after every send attempt; returns a remove function."""
+        self._status_listeners.append(listener)
+
+        @callback
+        def _remove() -> None:
+            self._status_listeners.remove(listener)
+
+        return _remove
+
     async def async_set_enabled(self, enabled: bool) -> None:
         """Enable or disable beaconing.
 
@@ -206,7 +243,7 @@ class AprsPositionSender:
             self._cancel_timer()
             return
         _LOGGER.info("%s: beaconing enabled", self._callsign)
-        if self._last_known is not None:
+        if self._last_known is not None and not self._is_outdated():
             await self._async_send(self._last_known, "beaconing re-enabled")
         else:
             self._schedule_heartbeat()
@@ -222,17 +259,18 @@ class AprsPositionSender:
         )
         self._entry.async_on_unload(self._async_stop)
 
-        initial = _fix_from_state(
-            self._hass.states.get(self._entity_id), self._speed_unit
-        )
-        if initial is not None:
+        state = self._hass.states.get(self._entity_id)
+        initial = _fix_from_state(state, self._speed_unit)
+        if state is not None and initial is not None:
             self._last_known = initial
+            self._last_known_at = state.last_reported
         if not self._enabled:
             _LOGGER.debug("%s: beaconing is disabled, not sending", self._callsign)
             return
         self._schedule_heartbeat()
         if initial is not None:
-            await self._async_send(initial, "initial position")
+            if not self._is_outdated():
+                await self._async_send(initial, "initial position")
         else:
             _LOGGER.debug(
                 "%s: no position on %s yet, waiting for first fix",
@@ -257,8 +295,17 @@ class AprsPositionSender:
 
     async def _handle_state_event(self, event: Event[EventStateChangedData]) -> None:
         """Evaluate a state change of the tracked entity."""
-        fix = _fix_from_state(event.data["new_state"], self._speed_unit)
-        if fix is None:
+        new_state = event.data["new_state"]
+        fix = _fix_from_state(new_state, self._speed_unit)
+        if new_state is None or fix is None:
+            # The position is gone, but it may have been confirmed repeatedly
+            # without a change (and thus without an event) until now.
+            old_state = event.data["old_state"]
+            if (
+                old_state is not None
+                and _fix_from_state(old_state, self._speed_unit) is not None
+            ):
+                self._last_known_at = old_state.last_reported
             _LOGGER.debug(
                 "%s: %s changed without valid lat/lon, ignoring",
                 self._callsign,
@@ -267,6 +314,7 @@ class AprsPositionSender:
             return
 
         self._last_known = fix
+        self._last_known_at = new_state.last_reported
 
         if not self._enabled:
             _LOGGER.debug("%s: beaconing disabled, position noted only", self._callsign)
@@ -316,12 +364,40 @@ class AprsPositionSender:
                 # Small tolerance for timer jitter.
                 if elapsed < self._max_interval - timedelta(seconds=1):
                     return
+            if self._is_outdated():
+                return
             await self._async_send(self._last_known, "heartbeat")
         finally:
             # _async_send re-arms the timer itself; make sure one exists even
             # when we returned early above.
             if self._cancel_heartbeat is None:
                 self._schedule_heartbeat()
+
+    @callback
+    def _is_outdated(self) -> bool:
+        """Return whether the last known position exceeds the maximum age.
+
+        The age counts from the tracker's last report to Home Assistant, even
+        if that report did not change anything.
+        """
+        if not self._max_age:
+            return False
+        reported_at = self._last_known_at
+        state = self._hass.states.get(self._entity_id)
+        if state is not None and _fix_from_state(state, self._speed_unit) is not None:
+            reported_at = state.last_reported
+        if reported_at is None:
+            return False
+        age = dt_util.utcnow() - reported_at
+        if age <= self._max_age:
+            return False
+        _LOGGER.debug(
+            "%s: last tracker report is %.0f min old (> %.0f min), not sending",
+            self._callsign,
+            age.total_seconds() / 60,
+            self._max_age.total_seconds() / 60,
+        )
+        return True
 
     # --------------------------------------------------------------- sending
 
@@ -387,7 +463,7 @@ class AprsPositionSender:
         async with self._send_lock:
             packet = self._build_packet(fix)
             _LOGGER.debug("%s: sending (%s): %s", self._callsign, reason, packet)
-            success = False
+            error: str | None = None
             try:
                 await self._hass.async_add_executor_job(
                     send_packet,
@@ -398,6 +474,7 @@ class AprsPositionSender:
                     packet,
                 )
             except AprsIsLoginError as err:
+                error = f"Login rejected: {err}"
                 _LOGGER.error(
                     "%s: APRS-IS rejected login at %s:%s: %s",
                     self._callsign,
@@ -406,6 +483,7 @@ class AprsPositionSender:
                     err,
                 )
             except (AprsIsConnectionError, OSError) as err:
+                error = f"Server not reachable: {err}"
                 _LOGGER.error(
                     "%s: could not reach APRS-IS at %s:%s: %s",
                     self._callsign,
@@ -413,12 +491,12 @@ class AprsPositionSender:
                     self._port,
                     err,
                 )
-            except Exception:  # noqa: BLE001  (a failed report must never take HA down)
+            except Exception as err:  # noqa: BLE001  (must never take HA down)
+                error = f"Unexpected error: {err!r}"
                 _LOGGER.exception(
                     "%s: unexpected error sending to APRS-IS", self._callsign
                 )
             else:
-                success = True
                 self._last_sent = fix.position
                 self._last_sent_at = dt_util.utcnow()
                 _LOGGER.info(
@@ -432,4 +510,7 @@ class AprsPositionSender:
                 self._last_attempt_at = dt_util.utcnow()
                 # Success or failure: refresh/retry after max_interval.
                 self._schedule_heartbeat()
-            return success
+            self._last_error = error
+            for listener in list(self._status_listeners):
+                listener()
+            return error is None

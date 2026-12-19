@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    # Weekly, to notice when a new Home Assistant release breaks something.
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
 
 jobs:
   pytest:

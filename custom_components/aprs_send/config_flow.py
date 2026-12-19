@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 import logging
 from typing import Any
 
@@ -23,6 +24,7 @@ from .const import (
     CONF_COMMENT,
     CONF_ENTITY_ID,
     CONF_HOST,
+    CONF_MAX_AGE_MIN,
     CONF_MAX_INTERVAL_S,
     CONF_MIN_DISTANCE_M,
     CONF_MIN_INTERVAL_S,
@@ -33,6 +35,7 @@ from .const import (
     CONF_SYMBOL_TABLE,
     DEFAULT_COMMENT,
     DEFAULT_HOST,
+    DEFAULT_MAX_AGE_MIN,
     DEFAULT_MAX_INTERVAL_S,
     DEFAULT_MIN_DISTANCE_M,
     DEFAULT_MIN_INTERVAL_S,
@@ -82,6 +85,10 @@ def _options_schema(current: dict[str, Any]) -> vol.Schema:
                 default=current.get(CONF_MAX_INTERVAL_S, DEFAULT_MAX_INTERVAL_S),
             ): vol.All(vol.Coerce(int), vol.Range(min=10)),
             vol.Optional(
+                CONF_MAX_AGE_MIN,
+                default=current.get(CONF_MAX_AGE_MIN, DEFAULT_MAX_AGE_MIN),
+            ): vol.All(vol.Coerce(int), vol.Range(min=0)),
+            vol.Optional(
                 CONF_SPEED_UNIT,
                 default=current.get(CONF_SPEED_UNIT, DEFAULT_SPEED_UNIT),
             ): selector.SelectSelector(
@@ -95,14 +102,14 @@ def _options_schema(current: dict[str, Any]) -> vol.Schema:
     )
 
 
-def _user_schema(current: dict[str, Any]) -> vol.Schema:
-    """Schema for the initial setup step."""
+def _identity_schema(current: dict[str, Any]) -> vol.Schema:
+    """Schema for callsign, passcode and tracker (setup and reconfigure)."""
     entity_field = (
         vol.Required(CONF_ENTITY_ID, default=current[CONF_ENTITY_ID])
         if CONF_ENTITY_ID in current
         else vol.Required(CONF_ENTITY_ID)
     )
-    base = vol.Schema(
+    return vol.Schema(
         {
             vol.Required(CONF_CALLSIGN, default=current.get(CONF_CALLSIGN, "")): str,
             vol.Required(CONF_PASSCODE, default=current.get(CONF_PASSCODE, "")): str,
@@ -111,7 +118,25 @@ def _user_schema(current: dict[str, Any]) -> vol.Schema:
             ),
         }
     )
-    return base.extend(_options_schema(current).schema)
+
+
+def _user_schema(current: dict[str, Any]) -> vol.Schema:
+    """Schema for the initial setup step."""
+    return _identity_schema(current).extend(_options_schema(current).schema)
+
+
+def _normalize_identity(user_input: dict[str, Any]) -> None:
+    """Clean up callsign and passcode in place."""
+    user_input[CONF_CALLSIGN] = normalize_callsign(user_input[CONF_CALLSIGN])
+    user_input[CONF_PASSCODE] = user_input[CONF_PASSCODE].strip()
+
+
+def _unique_id(data: Mapping[str, Any]) -> str:
+    return f"{data[CONF_CALLSIGN]}_{data[CONF_ENTITY_ID]}"
+
+
+def _title(data: Mapping[str, Any]) -> str:
+    return f"{data[CONF_CALLSIGN]} ({data[CONF_ENTITY_ID]})"
 
 
 async def _async_validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
@@ -163,24 +188,68 @@ class AprsSendConfigFlow(ConfigFlow, domain=DOMAIN):
         current: dict[str, Any] = user_input or {}
 
         if user_input is not None:
-            user_input[CONF_CALLSIGN] = normalize_callsign(user_input[CONF_CALLSIGN])
-            user_input[CONF_PASSCODE] = str(user_input[CONF_PASSCODE]).strip()
+            _normalize_identity(user_input)
             user_input[CONF_HOST] = user_input[CONF_HOST].strip() or DEFAULT_HOST
 
-            await self.async_set_unique_id(
-                f"{user_input[CONF_CALLSIGN]}_{user_input[CONF_ENTITY_ID]}"
-            )
+            await self.async_set_unique_id(_unique_id(user_input))
             self._abort_if_unique_id_configured()
 
             errors = await _async_validate(self.hass, user_input)
             if not errors:
                 return self.async_create_entry(
-                    title=f"{user_input[CONF_CALLSIGN]} ({user_input[CONF_ENTITY_ID]})",
-                    data=user_input,
+                    title=_title(user_input), data=user_input
                 )
 
         return self.async_show_form(
             step_id="user", data_schema=_user_schema(current), errors=errors
+        )
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Change callsign, passcode or tracker of an existing entry."""
+        entry = self._get_reconfigure_entry()
+        errors: dict[str, str] = {}
+
+        if user_input is not None:
+            _normalize_identity(user_input)
+            unique_id = _unique_id(user_input)
+            if any(
+                other.unique_id == unique_id and other.entry_id != entry.entry_id
+                for other in self._async_current_entries()
+            ):
+                return self.async_abort(reason="already_configured")
+
+            # Check against the server the entry actually uses.
+            errors = await _async_validate(
+                self.hass,
+                {
+                    CONF_HOST: DEFAULT_HOST,
+                    CONF_PORT: DEFAULT_PORT,
+                    **entry.data,
+                    **entry.options,
+                    **user_input,
+                },
+            )
+            if not errors:
+                # Keep a title the user has chosen. The update listener
+                # reloads the entry if anything changed.
+                self.hass.config_entries.async_update_entry(
+                    entry,
+                    unique_id=unique_id,
+                    title=(
+                        _title(user_input)
+                        if entry.title == _title(entry.data)
+                        else entry.title
+                    ),
+                    data={**entry.data, **user_input},
+                )
+                return self.async_abort(reason="reconfigure_successful")
+
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=_identity_schema(user_input or dict(entry.data)),
+            errors=errors,
         )
 
 

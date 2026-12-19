@@ -16,6 +16,7 @@
           "min_distance_m": "Mindestdistanz (m)",
           "min_interval_s": "Mindestabstand (s)",
           "max_interval_s": "Heartbeat-Intervall (s)",
+          "max_age_min": "Höchstalter der Position (min)",
           "speed_unit": "Geschwindigkeitseinheit des Trackers"
         },
         "data_description": {
@@ -28,7 +29,22 @@
           "min_distance_m": "Sofort senden, wenn sich der Tracker mindestens so weit bewegt hat.",
           "min_interval_s": "Nie zwei Meldungen mit kürzerem Abstand senden.",
           "max_interval_s": "Letzte bekannte Position mindestens so oft senden, auch ohne Bewegung.",
+          "max_age_min": "Eine Position nicht weiter wiederholen, wenn sich der Tracker so lange nicht gemeldet hat. 0 = unbegrenzt.",
           "speed_unit": "Einheit des 'speed'-Attributs des Trackers. Home-Assistant-Tracker wie die Companion App verwenden m/s."
+        }
+      },
+      "reconfigure": {
+        "title": "Rufzeichen oder Tracker ändern",
+        "description": "Entitäten und alle anderen Einstellungen bleiben erhalten.",
+        "data": {
+          "callsign": "Rufzeichen (mit SSID)",
+          "passcode": "APRS-IS-Passcode",
+          "entity_id": "Device Tracker"
+        },
+        "data_description": {
+          "callsign": "Amateurfunk-Rufzeichen inkl. SSID, z.B. HB9XX-9.",
+          "passcode": "Numerischer APRS-IS-Passcode, der aus dem Rufzeichen berechnet wird.",
+          "entity_id": "Device Tracker, dessen Latitude/Longitude gesendet wird."
         }
       }
     },
@@ -39,7 +55,8 @@
       "unknown": "Unerwarteter Fehler, Details im Log."
     },
     "abort": {
-      "already_configured": "Dieses Rufzeichen ist für diesen Device Tracker bereits eingerichtet."
+      "already_configured": "Dieses Rufzeichen ist für diesen Device Tracker bereits eingerichtet.",
+      "reconfigure_successful": "Die Änderungen wurden gespeichert."
     }
   },
   "options": {
@@ -55,6 +72,7 @@
           "min_distance_m": "Mindestdistanz (m)",
           "min_interval_s": "Mindestabstand (s)",
           "max_interval_s": "Heartbeat-Intervall (s)",
+          "max_age_min": "Höchstalter der Position (min)",
           "speed_unit": "Geschwindigkeitseinheit des Trackers"
         },
         "data_description": {
@@ -64,6 +82,7 @@
           "min_distance_m": "Sofort senden, wenn sich der Tracker mindestens so weit bewegt hat.",
           "min_interval_s": "Nie zwei Meldungen mit kürzerem Abstand senden.",
           "max_interval_s": "Letzte bekannte Position mindestens so oft senden, auch ohne Bewegung.",
+          "max_age_min": "Eine Position nicht weiter wiederholen, wenn sich der Tracker so lange nicht gemeldet hat. 0 = unbegrenzt.",
           "speed_unit": "Einheit des 'speed'-Attributs des Trackers. Home-Assistant-Tracker wie die Companion App verwenden m/s."
         }
       }
@@ -84,6 +103,21 @@
     "button": {
       "send_now": {
         "name": "Position jetzt senden"
+      }
+    },
+    "sensor": {
+      "last_sent": {
+        "name": "Zuletzt gesendet"
+      }
+    },
+    "binary_sensor": {
+      "connection": {
+        "name": "APRS-IS-Verbindung",
+        "state_attributes": {
+          "last_error": {
+            "name": "Letzter Fehler"
+          }
+        }
       }
     }
   },

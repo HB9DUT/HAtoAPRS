@@ -17,6 +17,7 @@ CONF_SYMBOL_CODE: Final = "symbol_code"
 CONF_MIN_DISTANCE_M: Final = "min_distance_m"
 CONF_MIN_INTERVAL_S: Final = "min_interval_s"
 CONF_MAX_INTERVAL_S: Final = "max_interval_s"
+CONF_MAX_AGE_MIN: Final = "max_age_min"
 
 DEFAULT_HOST: Final = "rotate.aprs2.net"
 DEFAULT_PORT: Final = 14580
@@ -26,10 +27,12 @@ DEFAULT_SYMBOL_CODE: Final = ">"
 DEFAULT_MIN_DISTANCE_M: Final = 100
 DEFAULT_MIN_INTERVAL_S: Final = 30
 DEFAULT_MAX_INTERVAL_S: Final = 600
+# 0 = no limit: keep re-sending the last known position forever.
+DEFAULT_MAX_AGE_MIN: Final = 0
 
 # Announced to the APRS-IS server at login. The version must match manifest.json.
 SOFTWARE_NAME: Final = "HAtoAPRS"
-SOFTWARE_VERSION: Final = "1.1.0"
+SOFTWARE_VERSION: Final = "1.2.0"
 
 # APRS-IS destination address ("tocall") used in outgoing packets.
 APRS_TOCALL: Final = "APRS"

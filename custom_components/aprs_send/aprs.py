@@ -6,13 +6,10 @@ it can be unit-tested in isolation.
 
 from __future__ import annotations
 
-import logging
 import math
 import re
 
 from .const import APRS_TOCALL, MAX_COMMENT_LENGTH
-
-_LOGGER = logging.getLogger(__name__)
 
 # Base callsign of 1-6 alphanumerics, optional SSID 0-15 (APRS-IS also accepts
 # two-character alphanumeric SSIDs, which we allow as well).

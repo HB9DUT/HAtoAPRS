@@ -35,10 +35,13 @@ of them side by side, for example one for the car and one for the phone.
 - **Smart broadcast**: sends when the tracker moved at least `min_distance_m`
   and at least `min_interval_s` passed since the last report.
 - **Heartbeat**: re-sends the last known position every `max_interval_s` even
-  without movement, so the station does not go stale on aprs.fi.
+  without movement, so the station does not go stale on aprs.fi. Optionally
+  stops when the tracker itself has not reported for a given time.
 - The first valid position after setup is sent immediately.
 - Credentials and server reachability are verified during setup.
-- Options flow to change server, comment, symbol and thresholds later.
+- Everything can be changed later without setting the entry up again.
+- Status entities show when the last report was sent and whether the connection
+  to APRS-IS works.
 - A **Beaconing** switch per entry to pause and resume position reports. Its
   state survives restarts; turning it back on sends the current position at
   once.
@@ -91,6 +94,7 @@ folder and restart.
 | Minimum distance (m) | `100` | movement needed to trigger a report |
 | Minimum interval (s) | `30` | anti-jitter gap between two reports, also applies to retries after a failed send |
 | Heartbeat interval (s) | `600` | re-send without movement |
+| Maximum position age (min) | `0` | stop re-sending when the tracker has not reported to Home Assistant for this long; `0` = no limit |
 | Speed unit of the tracker | `ms` | unit of the tracker's `speed` attribute: `ms` = m/s (Companion app and most HA trackers), `kmh`, `kn` (e.g. Traccar) or `mph` |
 
 The setup form validates that the passcode matches the callsign and performs a
@@ -119,8 +123,21 @@ Ways to obtain it:
 Enter the number as-is in the "APRS-IS passcode" field. The form rejects a
 passcode that does not match the callsign before contacting the server.
 
-Everything except callsign, passcode and tracker can be changed afterwards via
-**Configure** on the integration card.
+### Changing settings later
+
+On the integration page, **Configure** changes the server, comment, symbol and
+thresholds. **Reconfigure** in the menu of the entry changes callsign, passcode
+and tracker, for example after getting a new phone. The entities keep their IDs,
+even if the callsign changes.
+
+### Maximum position age
+
+If a tracker goes offline, its last position would be re-sent forever and look
+current on aprs.fi. Set a maximum age to stop that. Choose it longer than the
+longest time your tracker is normally silent: a parked car or a phone lying on
+the table may not report for hours. Once the tracker reports again, reports
+resume with the next movement or heartbeat. The **Send position now** button
+ignores the limit.
 
 ## Entities
 
@@ -138,6 +155,10 @@ Each entry creates a device `APRS <callsign>` with these entities:
   immediately, regardless of distance, interval or the switch. If no position
   is known yet, another report is being sent at that moment or the send fails,
   the press reports an error.
+- `sensor.aprs_<callsign>_last_sent`: time of the last report sent. Unknown
+  after a restart until the first report.
+- `binary_sensor.aprs_<callsign>_aprs_is_connection`: on (problem) when the last
+  attempt to send failed. The attribute `last_error` holds the reason.
 
 All switches remember their state across restarts. The two "send ..." switches
 only affect the next report; they do not trigger one. If the tracker does not

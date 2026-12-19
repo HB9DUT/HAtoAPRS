@@ -16,6 +16,7 @@
           "min_distance_m": "Minimum distance (m)",
           "min_interval_s": "Minimum interval (s)",
           "max_interval_s": "Heartbeat interval (s)",
+          "max_age_min": "Maximum position age (min)",
           "speed_unit": "Speed unit of the tracker"
         },
         "data_description": {
@@ -28,7 +29,22 @@
           "min_distance_m": "Send immediately when the tracker moved at least this far.",
           "min_interval_s": "Never send two reports closer together than this.",
           "max_interval_s": "Send the last known position at least this often, even without movement.",
+          "max_age_min": "Stop re-sending a position when the tracker has not reported for this long. 0 = no limit.",
           "speed_unit": "Unit of the tracker's 'speed' attribute. Home Assistant trackers such as the Companion app use m/s."
+        }
+      },
+      "reconfigure": {
+        "title": "Change callsign or tracker",
+        "description": "Entities and all other settings are kept.",
+        "data": {
+          "callsign": "Callsign (with SSID)",
+          "passcode": "APRS-IS passcode",
+          "entity_id": "Device tracker"
+        },
+        "data_description": {
+          "callsign": "Your amateur radio callsign including SSID, e.g. HB9XX-9.",
+          "passcode": "Numeric APRS-IS passcode derived from your callsign.",
+          "entity_id": "Device tracker whose latitude/longitude will be sent."
         }
       }
     },
@@ -39,7 +55,8 @@
       "unknown": "Unexpected error, see the log for details."
     },
     "abort": {
-      "already_configured": "This callsign is already configured for this device tracker."
+      "already_configured": "This callsign is already configured for this device tracker.",
+      "reconfigure_successful": "The changes have been saved."
     }
   },
   "options": {
@@ -55,6 +72,7 @@
           "min_distance_m": "Minimum distance (m)",
           "min_interval_s": "Minimum interval (s)",
           "max_interval_s": "Heartbeat interval (s)",
+          "max_age_min": "Maximum position age (min)",
           "speed_unit": "Speed unit of the tracker"
         },
         "data_description": {
@@ -64,6 +82,7 @@
           "min_distance_m": "Send immediately when the tracker moved at least this far.",
           "min_interval_s": "Never send two reports closer together than this.",
           "max_interval_s": "Send the last known position at least this often, even without movement.",
+          "max_age_min": "Stop re-sending a position when the tracker has not reported for this long. 0 = no limit.",
           "speed_unit": "Unit of the tracker's 'speed' attribute. Home Assistant trackers such as the Companion app use m/s."
         }
       }
@@ -84,6 +103,21 @@
     "button": {
       "send_now": {
         "name": "Send position now"
+      }
+    },
+    "sensor": {
+      "last_sent": {
+        "name": "Last sent"
+      }
+    },
+    "binary_sensor": {
+      "connection": {
+        "name": "APRS-IS connection",
+        "state_attributes": {
+          "last_error": {
+            "name": "Last error"
+          }
+        }
       }
     }
   },
