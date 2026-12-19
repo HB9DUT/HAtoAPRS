@@ -20,7 +20,7 @@ from homeassistant.helpers.event import (
 )
 from homeassistant.util import dt as dt_util
 
-from .aprs import build_position_packet, haversine_m
+from .aprs import build_position_packet, calculate_passcode, haversine_m
 from .aprsis import AprsIsConnectionError, AprsIsLoginError, send_packet
 from .const import (
     ATTR_ALTITUDE,
@@ -34,7 +34,6 @@ from .const import (
     CONF_MAX_INTERVAL_S,
     CONF_MIN_DISTANCE_M,
     CONF_MIN_INTERVAL_S,
-    CONF_PASSCODE,
     CONF_PORT,
     CONF_SPEED_UNIT,
     CONF_SYMBOL_CODE,
@@ -131,7 +130,8 @@ class AprsPositionSender:
         config: dict[str, Any] = {**entry.data, **entry.options}
 
         self._callsign: str = config[CONF_CALLSIGN]
-        self._passcode: str = str(config[CONF_PASSCODE])
+        # Entries created before 1.3.0 also contain a passcode; it is ignored.
+        self._passcode: str = str(calculate_passcode(self._callsign))
         self._entity_id: str = config[CONF_ENTITY_ID]
         self._host: str = config.get(CONF_HOST, DEFAULT_HOST)
         self._port: int = int(config.get(CONF_PORT, DEFAULT_PORT))

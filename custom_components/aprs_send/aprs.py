@@ -40,15 +40,6 @@ def calculate_passcode(callsign: str) -> int:
     return code & 0x7FFF
 
 
-def passcode_matches(callsign: str, passcode: str) -> bool:
-    """Check the APRS-IS passcode against the value derived from the callsign."""
-    try:
-        given = int(passcode.strip())
-    except (TypeError, ValueError):
-        return False
-    return given == calculate_passcode(callsign)
-
-
 def haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     """Great-circle distance between two WGS84 points in metres."""
     phi1 = math.radians(lat1)

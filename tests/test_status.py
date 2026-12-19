@@ -30,7 +30,6 @@ async def _setup(hass: HomeAssistant) -> None:
         domain=const.DOMAIN,
         data={
             const.CONF_CALLSIGN: "N0CALL-9",
-            const.CONF_PASSCODE: "13023",
             const.CONF_ENTITY_ID: TRACKER,
         },
     )

@@ -17,7 +17,7 @@ from homeassistant.config_entries import (
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
 
-from .aprs import is_valid_callsign, normalize_callsign, passcode_matches
+from .aprs import calculate_passcode, is_valid_callsign, normalize_callsign
 from .aprsis import AprsIsConnectionError, AprsIsLoginError, test_connection
 from .const import (
     CONF_CALLSIGN,
@@ -28,7 +28,6 @@ from .const import (
     CONF_MAX_INTERVAL_S,
     CONF_MIN_DISTANCE_M,
     CONF_MIN_INTERVAL_S,
-    CONF_PASSCODE,
     CONF_PORT,
     CONF_SPEED_UNIT,
     CONF_SYMBOL_CODE,
@@ -103,7 +102,7 @@ def _options_schema(current: dict[str, Any]) -> vol.Schema:
 
 
 def _identity_schema(current: dict[str, Any]) -> vol.Schema:
-    """Schema for callsign, passcode and tracker (setup and reconfigure)."""
+    """Schema for callsign and tracker (setup and reconfigure)."""
     entity_field = (
         vol.Required(CONF_ENTITY_ID, default=current[CONF_ENTITY_ID])
         if CONF_ENTITY_ID in current
@@ -112,7 +111,6 @@ def _identity_schema(current: dict[str, Any]) -> vol.Schema:
     return vol.Schema(
         {
             vol.Required(CONF_CALLSIGN, default=current.get(CONF_CALLSIGN, "")): str,
-            vol.Required(CONF_PASSCODE, default=current.get(CONF_PASSCODE, "")): str,
             entity_field: selector.EntitySelector(
                 selector.EntitySelectorConfig(domain="device_tracker")
             ),
@@ -125,12 +123,6 @@ def _user_schema(current: dict[str, Any]) -> vol.Schema:
     return _identity_schema(current).extend(_options_schema(current).schema)
 
 
-def _normalize_identity(user_input: dict[str, Any]) -> None:
-    """Clean up callsign and passcode in place."""
-    user_input[CONF_CALLSIGN] = normalize_callsign(user_input[CONF_CALLSIGN])
-    user_input[CONF_PASSCODE] = user_input[CONF_PASSCODE].strip()
-
-
 def _unique_id(data: Mapping[str, Any]) -> str:
     return f"{data[CONF_CALLSIGN]}_{data[CONF_ENTITY_ID]}"
 
@@ -140,22 +132,19 @@ def _title(data: Mapping[str, Any]) -> str:
 
 
 async def _async_validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, str]:
-    """Validate credentials and connectivity. Returns a dict of form errors."""
+    """Validate callsign and connectivity. Returns a dict of form errors."""
     errors: dict[str, str] = {}
     callsign = data[CONF_CALLSIGN]
 
     if not is_valid_callsign(callsign):
         errors[CONF_CALLSIGN] = "invalid_callsign"
         return errors
-    if not passcode_matches(callsign, data[CONF_PASSCODE]):
-        errors[CONF_PASSCODE] = "invalid_auth"
-        return errors
 
     try:
         await hass.async_add_executor_job(
             test_connection,
             callsign,
-            data[CONF_PASSCODE],
+            str(calculate_passcode(callsign)),
             data[CONF_HOST],
             data[CONF_PORT],
         )
@@ -188,7 +177,7 @@ class AprsSendConfigFlow(ConfigFlow, domain=DOMAIN):
         current: dict[str, Any] = user_input or {}
 
         if user_input is not None:
-            _normalize_identity(user_input)
+            user_input[CONF_CALLSIGN] = normalize_callsign(user_input[CONF_CALLSIGN])
             user_input[CONF_HOST] = user_input[CONF_HOST].strip() or DEFAULT_HOST
 
             await self.async_set_unique_id(_unique_id(user_input))
@@ -207,12 +196,12 @@ class AprsSendConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Change callsign, passcode or tracker of an existing entry."""
+        """Change callsign or tracker of an existing entry."""
         entry = self._get_reconfigure_entry()
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            _normalize_identity(user_input)
+            user_input[CONF_CALLSIGN] = normalize_callsign(user_input[CONF_CALLSIGN])
             unique_id = _unique_id(user_input)
             if any(
                 other.unique_id == unique_id and other.entry_id != entry.entry_id

@@ -122,10 +122,3 @@ def test_is_valid_callsign(callsign: str, valid: bool) -> None:
 )
 def test_passcode_agrees_with_aprslib(callsign: str) -> None:
     assert aprs.calculate_passcode(callsign) == aprslib.passcode(callsign)
-
-
-def test_passcode_matches() -> None:
-    assert aprs.passcode_matches("N0CALL-9", "13023")
-    assert aprs.passcode_matches("N0CALL", " 13023 ")
-    assert not aprs.passcode_matches("N0CALL", "12345")
-    assert not aprs.passcode_matches("N0CALL", "abc")

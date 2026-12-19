@@ -3,10 +3,9 @@
     "step": {
       "user": {
         "title": "APRS Position Sender",
-        "description": "Beacon the position of a device tracker to the APRS-IS network.",
+        "description": "Beacon the position of a device tracker to the APRS-IS network. For licensed amateur radio operators only, using their own callsign.",
         "data": {
           "callsign": "Callsign (with SSID)",
-          "passcode": "APRS-IS passcode",
           "entity_id": "Device tracker",
           "host": "APRS-IS server",
           "port": "APRS-IS port",
@@ -21,7 +20,6 @@
         },
         "data_description": {
           "callsign": "Your amateur radio callsign including SSID, e.g. HB9XX-9.",
-          "passcode": "Numeric APRS-IS passcode derived from your callsign.",
           "entity_id": "Device tracker whose latitude/longitude will be sent.",
           "comment": "Free text appended to the position report (max. 43 characters).",
           "symbol_table": "Single character: '/' for the primary or '\\' for the alternate table.",
@@ -35,22 +33,20 @@
       },
       "reconfigure": {
         "title": "Change callsign or tracker",
-        "description": "Entities and all other settings are kept.",
+        "description": "Entities and all other settings are kept. For licensed amateur radio operators only, using their own callsign.",
         "data": {
           "callsign": "Callsign (with SSID)",
-          "passcode": "APRS-IS passcode",
           "entity_id": "Device tracker"
         },
         "data_description": {
           "callsign": "Your amateur radio callsign including SSID, e.g. HB9XX-9.",
-          "passcode": "Numeric APRS-IS passcode derived from your callsign.",
           "entity_id": "Device tracker whose latitude/longitude will be sent."
         }
       }
     },
     "error": {
       "invalid_callsign": "The callsign is not well-formed (e.g. HB9XX-9).",
-      "invalid_auth": "The passcode does not match the callsign.",
+      "invalid_auth": "The APRS-IS server rejected the callsign.",
       "cannot_connect": "Could not connect to the APRS-IS server.",
       "unknown": "Unexpected error, see the log for details."
     },

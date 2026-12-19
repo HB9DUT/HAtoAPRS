@@ -19,7 +19,6 @@ from custom_components.aprs_send.const import (
     CONF_MAX_INTERVAL_S,
     CONF_MIN_DISTANCE_M,
     CONF_MIN_INTERVAL_S,
-    CONF_PASSCODE,
     CONF_PORT,
     DOMAIN,
 )
@@ -42,7 +41,6 @@ def _entry() -> MockConfigEntry:
         unique_id=f"N0CALL-9_{TRACKER}",
         data={
             CONF_CALLSIGN: "N0CALL-9",
-            CONF_PASSCODE: "13023",
             CONF_ENTITY_ID: TRACKER,
             CONF_HOST: "rotate.aprs2.net",
             CONF_PORT: 14580,

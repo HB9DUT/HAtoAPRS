@@ -2,7 +2,7 @@
 
 > ⚠️ **For licensed amateur radio operators only.** APRS-IS is part of the
 > amateur radio service. Transmitting to it requires a valid amateur radio
-> licence, and you may only ever use your own callsign and passcode. This
+> licence, and you may only ever use your own callsign. This
 > project is by and for licensed hams — it is not a generic tracking tool.
 
 A Home Assistant custom integration that watches any `device_tracker` entity
@@ -38,7 +38,7 @@ of them side by side, for example one for the car and one for the phone.
   without movement, so the station does not go stale on aprs.fi. Optionally
   stops when the tracker itself has not reported for a given time.
 - The first valid position after setup is sent immediately.
-- Credentials and server reachability are verified during setup.
+- Callsign and server reachability are verified during setup, no passcode needed.
 - Everything can be changed later without setting the entry up again.
 - Status entities show when the last report was sent and whether the connection
   to APRS-IS works.
@@ -74,8 +74,8 @@ folder and restart.
 
 ## Setup
 
-> You need your own amateur radio callsign and its APRS-IS passcode. Do not
-> enter someone else's callsign or passcode.
+> You need an amateur radio licence and your own callsign. Do not enter
+> someone else's callsign.
 
 **Settings → Devices & Services → Add Integration → "APRS Position Sender"**
 
@@ -84,7 +84,6 @@ folder and restart.
 | Field | Default | Description |
 |---|---|---|
 | Callsign (with SSID) | – | e.g. `HB9XX-9` |
-| APRS-IS passcode | – | numeric passcode for your callsign |
 | Device tracker | – | the `device_tracker` entity to relay |
 | APRS-IS server | `rotate.aprs2.net` | |
 | APRS-IS port | `14580` | |
@@ -97,37 +96,14 @@ folder and restart.
 | Maximum position age (min) | `0` | stop re-sending when the tracker has not reported to Home Assistant for this long; `0` = no limit |
 | Speed unit of the tracker | `ms` | unit of the tracker's `speed` attribute: `ms` = m/s (Companion app and most HA trackers), `kmh`, `kn` (e.g. Traccar) or `mph` |
 
-The setup form validates that the passcode matches the callsign and performs a
-test login to the APRS-IS server before the entry is created.
-
-### Getting your APRS-IS passcode
-
-The passcode is a number derived from your **base callsign** (the part before
-the `-SSID`). `HB9XX-9`, `HB9XX-7` and `HB9XX` all share the same passcode.
-It is not a secret in the cryptographic sense, but by convention it is only
-handed out to licensed amateurs, so please only use it with your own callsign.
-
-Ways to obtain it:
-
-- **Compute it locally** with the Python library `aprslib`:
-
-  ```
-  pip install aprslib
-  python -c "import aprslib; print(aprslib.passcode('HB9XX'))"
-  ```
-
-- **Online generator**, e.g. <https://apps.magicbug.co.uk/passcode/>.
-- **Existing APRS software**: if you already run APRSdroid, Xastir, YAAC,
-  Direwolf or similar with APRS-IS, the passcode is in that configuration.
-
-Enter the number as-is in the "APRS-IS passcode" field. The form rejects a
-passcode that does not match the callsign before contacting the server.
+The setup form performs a test login to the APRS-IS server before the entry is
+created. The APRS-IS passcode is derived from the callsign automatically.
 
 ### Changing settings later
 
 On the integration page, **Configure** changes the server, comment, symbol and
-thresholds. **Reconfigure** in the menu of the entry changes callsign, passcode
-and tracker, for example after getting a new phone. The entities keep their IDs,
+thresholds. **Reconfigure** in the menu of the entry changes callsign and
+tracker, for example after getting a new phone. The entities keep their IDs,
 even if the callsign changes.
 
 ### Maximum position age

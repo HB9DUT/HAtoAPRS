@@ -16,7 +16,6 @@ from custom_components.aprs_send.const import (
     CONF_MAX_INTERVAL_S,
     CONF_MIN_DISTANCE_M,
     CONF_MIN_INTERVAL_S,
-    CONF_PASSCODE,
     CONF_PORT,
     CONF_SYMBOL_CODE,
     CONF_SYMBOL_TABLE,
@@ -28,10 +27,8 @@ from homeassistant import config_entries
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 
-# N0CALL -> passcode 13023
 USER_INPUT = {
     CONF_CALLSIGN: " n0call-9 ",
-    CONF_PASSCODE: "13023",
     CONF_ENTITY_ID: "device_tracker.test",
 }
 
@@ -60,7 +57,7 @@ async def test_user_flow_success(
     assert result["title"] == "N0CALL-9 (device_tracker.test)"
     data = result["data"]
     assert data[CONF_CALLSIGN] == "N0CALL-9"
-    assert data[CONF_PASSCODE] == "13023"
+    assert "passcode" not in data
     assert data[CONF_HOST] == DEFAULT_HOST
     assert data[CONF_PORT] == DEFAULT_PORT
     assert data[CONF_SYMBOL_TABLE] == "/"
@@ -70,6 +67,7 @@ async def test_user_flow_success(
     assert data[CONF_MAX_INTERVAL_S] == 600
     assert result["result"].unique_id == "N0CALL-9_device_tracker.test"
 
+    # The passcode is derived from the callsign.
     mock_test_connection.assert_called_once_with(
         "N0CALL-9", "13023", DEFAULT_HOST, DEFAULT_PORT
     )
@@ -85,19 +83,6 @@ async def test_user_flow_invalid_callsign(
     )
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {CONF_CALLSIGN: "invalid_callsign"}
-    mock_test_connection.assert_not_called()
-
-
-async def test_user_flow_wrong_passcode(
-    hass: HomeAssistant, mock_test_connection: MagicMock
-) -> None:
-    """A passcode not matching the callsign is rejected locally."""
-    result = await _start_flow(hass)
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], user_input={**USER_INPUT, CONF_PASSCODE: "12345"}
-    )
-    assert result["type"] is FlowResultType.FORM
-    assert result["errors"] == {CONF_PASSCODE: "invalid_auth"}
     mock_test_connection.assert_not_called()
 
 
@@ -148,7 +133,6 @@ async def test_options_flow(hass: HomeAssistant, mock_send_packet: MagicMock) ->
         unique_id="N0CALL-9_device_tracker.test",
         data={
             CONF_CALLSIGN: "N0CALL-9",
-            CONF_PASSCODE: "13023",
             CONF_ENTITY_ID: "device_tracker.test",
             CONF_HOST: DEFAULT_HOST,
             CONF_PORT: DEFAULT_PORT,
@@ -195,7 +179,6 @@ def _existing_entry(
         title=title or f"N0CALL-9 ({tracker})",
         data={
             CONF_CALLSIGN: "N0CALL-9",
-            CONF_PASSCODE: "13023",
             CONF_ENTITY_ID: tracker,
             CONF_HOST: DEFAULT_HOST,
             CONF_PORT: DEFAULT_PORT,
@@ -235,7 +218,6 @@ async def test_reconfigure(
         result["flow_id"],
         user_input={
             CONF_CALLSIGN: "n0call-7",
-            CONF_PASSCODE: " 13023",
             CONF_ENTITY_ID: "device_tracker.new",
         },
     )
@@ -266,13 +248,12 @@ async def test_reconfigure_error_keeps_entry(
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"],
         user_input={
-            CONF_CALLSIGN: "N0CALL-9",
-            CONF_PASSCODE: "1",
+            CONF_CALLSIGN: "N0CALL-",
             CONF_ENTITY_ID: "device_tracker.new",
         },
     )
     assert result["type"] is FlowResultType.FORM
-    assert result["errors"] == {CONF_PASSCODE: "invalid_auth"}
+    assert result["errors"] == {CONF_CALLSIGN: "invalid_callsign"}
     assert entry.data[CONF_ENTITY_ID] == "device_tracker.test"
 
 
@@ -288,7 +269,6 @@ async def test_reconfigure_duplicate_aborts(
         result["flow_id"],
         user_input={
             CONF_CALLSIGN: "N0CALL-9",
-            CONF_PASSCODE: "13023",
             CONF_ENTITY_ID: "device_tracker.other",
         },
     )

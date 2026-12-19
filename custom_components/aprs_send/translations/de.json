@@ -3,10 +3,9 @@
     "step": {
       "user": {
         "title": "APRS Position Sender",
-        "description": "Sendet die Position eines Device Trackers als Positionsmeldung ins APRS-IS-Netz.",
+        "description": "Sendet die Position eines Device Trackers als Positionsmeldung ins APRS-IS-Netz. Nur für lizenzierte Funkamateure mit dem eigenen Rufzeichen.",
         "data": {
           "callsign": "Rufzeichen (mit SSID)",
-          "passcode": "APRS-IS-Passcode",
           "entity_id": "Device Tracker",
           "host": "APRS-IS-Server",
           "port": "APRS-IS-Port",
@@ -21,7 +20,6 @@
         },
         "data_description": {
           "callsign": "Amateurfunk-Rufzeichen inkl. SSID, z.B. HB9XX-9.",
-          "passcode": "Numerischer APRS-IS-Passcode, der aus dem Rufzeichen berechnet wird.",
           "entity_id": "Device Tracker, dessen Latitude/Longitude gesendet wird.",
           "comment": "Freitext, der an die Positionsmeldung angehängt wird (max. 43 Zeichen).",
           "symbol_table": "Ein Zeichen: '/' für die primäre oder '\\' für die alternative Tabelle.",
@@ -35,22 +33,20 @@
       },
       "reconfigure": {
         "title": "Rufzeichen oder Tracker ändern",
-        "description": "Entitäten und alle anderen Einstellungen bleiben erhalten.",
+        "description": "Entitäten und alle anderen Einstellungen bleiben erhalten. Nur für lizenzierte Funkamateure mit dem eigenen Rufzeichen.",
         "data": {
           "callsign": "Rufzeichen (mit SSID)",
-          "passcode": "APRS-IS-Passcode",
           "entity_id": "Device Tracker"
         },
         "data_description": {
           "callsign": "Amateurfunk-Rufzeichen inkl. SSID, z.B. HB9XX-9.",
-          "passcode": "Numerischer APRS-IS-Passcode, der aus dem Rufzeichen berechnet wird.",
           "entity_id": "Device Tracker, dessen Latitude/Longitude gesendet wird."
         }
       }
     },
     "error": {
       "invalid_callsign": "Das Rufzeichen ist nicht gültig aufgebaut (z.B. HB9XX-9).",
-      "invalid_auth": "Der Passcode passt nicht zum Rufzeichen.",
+      "invalid_auth": "Der APRS-IS-Server hat das Rufzeichen abgelehnt.",
       "cannot_connect": "Verbindung zum APRS-IS-Server nicht möglich.",
       "unknown": "Unerwarteter Fehler, Details im Log."
     },

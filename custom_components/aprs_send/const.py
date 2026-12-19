@@ -7,7 +7,6 @@ from typing import Final
 DOMAIN: Final = "aprs_send"
 
 CONF_CALLSIGN: Final = "callsign"
-CONF_PASSCODE: Final = "passcode"
 CONF_ENTITY_ID: Final = "entity_id"
 CONF_HOST: Final = "host"
 CONF_PORT: Final = "port"
@@ -32,7 +31,7 @@ DEFAULT_MAX_AGE_MIN: Final = 0
 
 # Announced to the APRS-IS server at login. The version must match manifest.json.
 SOFTWARE_NAME: Final = "HAtoAPRS"
-SOFTWARE_VERSION: Final = "1.2.0"
+SOFTWARE_VERSION: Final = "1.3.0"
 
 # APRS-IS destination address ("tocall") used in outgoing packets.
 APRS_TOCALL: Final = "APRS"

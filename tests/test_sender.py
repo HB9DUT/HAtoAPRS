@@ -21,7 +21,6 @@ from custom_components.aprs_send.const import (
     CONF_MAX_INTERVAL_S,
     CONF_MIN_DISTANCE_M,
     CONF_MIN_INTERVAL_S,
-    CONF_PASSCODE,
     CONF_PORT,
     DOMAIN,
 )
@@ -38,13 +37,12 @@ PORT = 14580
 LAT0, LON0 = 46.9481, 7.4474
 
 
-def _entry(**extra: int) -> MockConfigEntry:
+def _entry(**extra: int | str) -> MockConfigEntry:
     return MockConfigEntry(
         domain=DOMAIN,
         unique_id=f"{CALLSIGN}_{TRACKER}",
         data={
             CONF_CALLSIGN: CALLSIGN,
-            CONF_PASSCODE: PASSCODE,
             CONF_ENTITY_ID: TRACKER,
             CONF_HOST: HOST,
             CONF_PORT: PORT,
@@ -63,7 +61,7 @@ def _set_position(hass: HomeAssistant, lat: float, lon: float) -> None:
     )
 
 
-async def _setup(hass: HomeAssistant, **extra: int) -> MockConfigEntry:
+async def _setup(hass: HomeAssistant, **extra: int | str) -> MockConfigEntry:
     entry = _entry(**extra)
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
@@ -388,3 +386,12 @@ async def test_outdated_position_not_sent_on_enable_but_on_request(
 
     await sender.async_send_now()
     assert mock_send_packet.call_count == 2
+
+
+async def test_passcode_of_older_entries_is_ignored(
+    hass: HomeAssistant, mock_send_packet: MagicMock
+) -> None:
+    """Entries created before 1.3.0 keep working and use the derived passcode."""
+    _set_position(hass, LAT0, LON0)
+    await _setup(hass, passcode="1")
+    assert mock_send_packet.call_args.args[:2] == (CALLSIGN, PASSCODE)
