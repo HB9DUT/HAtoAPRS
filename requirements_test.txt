@@ -1,2 +1,3 @@
 pytest-homeassistant-custom-component
+# Independent reference for packets and passcodes, not used at runtime.
 aprslib>=0.7.2

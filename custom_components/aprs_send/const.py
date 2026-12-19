@@ -27,6 +27,10 @@ DEFAULT_MIN_DISTANCE_M: Final = 100
 DEFAULT_MIN_INTERVAL_S: Final = 30
 DEFAULT_MAX_INTERVAL_S: Final = 600
 
+# Announced to the APRS-IS server at login. The version must match manifest.json.
+SOFTWARE_NAME: Final = "HAtoAPRS"
+SOFTWARE_VERSION: Final = "1.1.0"
+
 # APRS-IS destination address ("tocall") used in outgoing packets.
 APRS_TOCALL: Final = "APRS"
 # APRS spec limits the free-text comment of a position report to 43 characters.

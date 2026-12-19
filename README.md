@@ -103,7 +103,7 @@ handed out to licensed amateurs, so please only use it with your own callsign.
 
 Ways to obtain it:
 
-- **Compute it locally** with the same library this integration uses:
+- **Compute it locally** with the Python library `aprslib`:
 
   ```
   pip install aprslib
@@ -195,7 +195,7 @@ GNU General Public License v3.0 or later (GPL-3.0-or-later), see
 ## Thanks
 
 - [Rossen Georgiev](https://github.com/rossengeorgiev) for
-  [aprslib](https://github.com/rossengeorgiev/aprs-python), which does the
-  actual APRS-IS encoding and connection handling this integration builds on.
+  [aprslib](https://github.com/rossengeorgiev/aprs-python), which this
+  integration was originally built on and is still tested against.
 - [Claude](https://claude.com/claude-code), for help building this
   integration.

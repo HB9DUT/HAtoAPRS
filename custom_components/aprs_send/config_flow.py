@@ -5,7 +5,6 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-import aprslib.exceptions
 import voluptuous as vol
 
 from homeassistant.config_entries import (
@@ -17,12 +16,8 @@ from homeassistant.config_entries import (
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
 
-from .aprs import (
-    is_valid_callsign,
-    normalize_callsign,
-    passcode_matches,
-    test_connection,
-)
+from .aprs import is_valid_callsign, normalize_callsign, passcode_matches
+from .aprsis import AprsIsConnectionError, AprsIsLoginError, test_connection
 from .const import (
     CONF_CALLSIGN,
     CONF_COMMENT,
@@ -139,9 +134,9 @@ async def _async_validate(hass: HomeAssistant, data: dict[str, Any]) -> dict[str
             data[CONF_HOST],
             data[CONF_PORT],
         )
-    except aprslib.exceptions.LoginError:
+    except AprsIsLoginError:
         errors["base"] = "invalid_auth"
-    except (aprslib.exceptions.ConnectionError, OSError, TimeoutError):
+    except (AprsIsConnectionError, OSError):
         errors["base"] = "cannot_connect"
     except Exception:  # noqa: BLE001
         _LOGGER.exception("Unexpected error validating APRS-IS connection")

@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock
 
-import aprslib.exceptions
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.aprs_send.aprsis import AprsIsConnectionError, AprsIsLoginError
 from custom_components.aprs_send.const import (
     CONF_CALLSIGN,
     CONF_COMMENT,
@@ -104,8 +104,8 @@ async def test_user_flow_wrong_passcode(
 @pytest.mark.parametrize(
     ("exc", "error"),
     [
-        (aprslib.exceptions.LoginError("nope"), "invalid_auth"),
-        (aprslib.exceptions.ConnectionError("down"), "cannot_connect"),
+        (AprsIsLoginError("nope"), "invalid_auth"),
+        (AprsIsConnectionError("down"), "cannot_connect"),
         (OSError("refused"), "cannot_connect"),
         (RuntimeError("weird"), "unknown"),
     ],

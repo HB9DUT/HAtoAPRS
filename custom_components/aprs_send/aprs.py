@@ -1,8 +1,7 @@
-"""Pure helpers for building and sending APRS position reports.
+"""Pure helpers for building APRS position reports.
 
 Everything in this module is synchronous and free of Home Assistant imports so
-it can be unit-tested in isolation. The blocking network call must be executed
-in an executor thread by the caller.
+it can be unit-tested in isolation.
 """
 
 from __future__ import annotations
@@ -10,8 +9,6 @@ from __future__ import annotations
 import logging
 import math
 import re
-
-import aprslib
 
 from .const import APRS_TOCALL, MAX_COMMENT_LENGTH
 
@@ -34,14 +31,25 @@ def is_valid_callsign(callsign: str) -> bool:
     return CALLSIGN_RE.match(callsign) is not None
 
 
+def calculate_passcode(callsign: str) -> int:
+    """Derive the APRS-IS passcode from a callsign, ignoring the SSID.
+
+    The well-known APRS-IS hash: XOR the characters pairwise into a 16-bit
+    seed, then clear the top bit.
+    """
+    code = 0x73E2
+    for index, char in enumerate(callsign.split("-", 1)[0].upper()):
+        code ^= ord(char) << (0 if index % 2 else 8)
+    return code & 0x7FFF
+
+
 def passcode_matches(callsign: str, passcode: str) -> bool:
     """Check the APRS-IS passcode against the value derived from the callsign."""
     try:
         given = int(passcode.strip())
     except (TypeError, ValueError):
         return False
-    base = callsign.split("-", 1)[0]
-    return given == aprslib.passcode(base)
+    return given == calculate_passcode(callsign)
 
 
 def haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -138,29 +146,3 @@ def build_position_packet(
         f"{_course_speed_extension(course, speed_kn)}"
         f"{altitude}{clean_comment}"
     )
-
-
-def send_packet(
-    callsign: str, passcode: str, host: str, port: int, packet: str
-) -> None:
-    """Open an APRS-IS connection, send one packet and close again.
-
-    Blocking. Raises aprslib.exceptions.LoginError on bad credentials and
-    aprslib.exceptions.ConnectionError / OSError on network problems.
-    """
-    ais = aprslib.IS(callsign, passwd=passcode, host=host, port=port)
-    ais.connect()
-    try:
-        ais.sendall(packet)
-    finally:
-        ais.close()
-
-
-def test_connection(callsign: str, passcode: str, host: str, port: int) -> None:
-    """Log in to APRS-IS once to verify credentials and reachability.
-
-    Blocking. Raises the same exceptions as send_packet.
-    """
-    ais = aprslib.IS(callsign, passwd=passcode, host=host, port=port)
-    ais.connect()
-    ais.close()

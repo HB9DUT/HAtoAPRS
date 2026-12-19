@@ -5,13 +5,13 @@ from __future__ import annotations
 from datetime import timedelta
 from unittest.mock import MagicMock
 
-import aprslib.exceptions
 from freezegun.api import FrozenDateTimeFactory
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_fire_time_changed,
 )
 
+from custom_components.aprs_send.aprsis import AprsIsConnectionError, AprsIsLoginError
 from custom_components.aprs_send.const import (
     CONF_CALLSIGN,
     CONF_COMMENT,
@@ -206,7 +206,7 @@ async def test_send_failure_is_logged_and_retried(
     caplog,
 ) -> None:
     """Network errors never raise; the next fix after min_interval retries."""
-    mock_send_packet.side_effect = aprslib.exceptions.ConnectionError("down")
+    mock_send_packet.side_effect = AprsIsConnectionError("down")
     _set_position(hass, LAT0, LON0)
     entry = await _setup(hass)
     assert entry.state is ConfigEntryState.LOADED
@@ -222,7 +222,7 @@ async def test_send_failure_is_logged_and_retried(
     assert mock_send_packet.call_count == 2
 
     # Login failures are logged as well.
-    mock_send_packet.side_effect = aprslib.exceptions.LoginError("bad")
+    mock_send_packet.side_effect = AprsIsLoginError("bad")
     freezer.tick(timedelta(seconds=601))
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
@@ -237,7 +237,7 @@ async def test_failed_sends_respect_min_interval(
     await _setup(hass)
     assert mock_send_packet.call_count == 1
 
-    mock_send_packet.side_effect = aprslib.exceptions.ConnectionError("down")
+    mock_send_packet.side_effect = AprsIsConnectionError("down")
     freezer.tick(timedelta(seconds=31))
     _set_position(hass, LAT0 + 0.002, LON0)
     await hass.async_block_till_done()
@@ -261,7 +261,7 @@ async def test_failed_first_send_respects_min_interval(
     hass: HomeAssistant, mock_send_packet: MagicMock, freezer: FrozenDateTimeFactory
 ) -> None:
     """A failed initial report is not retried on every tracker update either."""
-    mock_send_packet.side_effect = aprslib.exceptions.ConnectionError("down")
+    mock_send_packet.side_effect = AprsIsConnectionError("down")
     _set_position(hass, LAT0, LON0)
     await _setup(hass)
     assert mock_send_packet.call_count == 1

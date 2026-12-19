@@ -8,8 +8,6 @@ from datetime import datetime, timedelta
 import logging
 from typing import Any
 
-import aprslib.exceptions
-
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_LATITUDE, ATTR_LONGITUDE
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, State, callback
@@ -21,7 +19,8 @@ from homeassistant.helpers.event import (
 )
 from homeassistant.util import dt as dt_util
 
-from .aprs import build_position_packet, haversine_m, send_packet
+from .aprs import build_position_packet, haversine_m
+from .aprsis import AprsIsConnectionError, AprsIsLoginError, send_packet
 from .const import (
     ATTR_ALTITUDE,
     ATTR_COURSE,
@@ -398,7 +397,7 @@ class AprsPositionSender:
                     self._port,
                     packet,
                 )
-            except aprslib.exceptions.LoginError as err:
+            except AprsIsLoginError as err:
                 _LOGGER.error(
                     "%s: APRS-IS rejected login at %s:%s: %s",
                     self._callsign,
@@ -406,7 +405,7 @@ class AprsPositionSender:
                     self._port,
                     err,
                 )
-            except (aprslib.exceptions.ConnectionError, OSError, TimeoutError) as err:
+            except (AprsIsConnectionError, OSError) as err:
                 _LOGGER.error(
                     "%s: could not reach APRS-IS at %s:%s: %s",
                     self._callsign,
@@ -414,7 +413,7 @@ class AprsPositionSender:
                     self._port,
                     err,
                 )
-            except Exception:  # noqa: BLE001  (aprslib must never take HA down)
+            except Exception:  # noqa: BLE001  (a failed report must never take HA down)
                 _LOGGER.exception(
                     "%s: unexpected error sending to APRS-IS", self._callsign
                 )

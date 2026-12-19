@@ -7,11 +7,11 @@ from datetime import timedelta
 import threading
 from unittest.mock import MagicMock, patch
 
-import aprslib.exceptions
 from freezegun.api import FrozenDateTimeFactory
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.aprs_send.aprsis import AprsIsConnectionError
 from custom_components.aprs_send.const import (
     CONF_CALLSIGN,
     CONF_ENTITY_ID,
@@ -131,7 +131,7 @@ async def test_press_send_failure_raises(
     """A failed transmission is reported to the caller."""
     _set_position(hass, LAT0, LON0)
     await _setup(hass)
-    mock_send_packet.side_effect = aprslib.exceptions.ConnectionError("down")
+    mock_send_packet.side_effect = AprsIsConnectionError("down")
 
     with pytest.raises(HomeAssistantError, match="failed"):
         await _press(hass)
