@@ -1,3 +1,7 @@
 pytest-homeassistant-custom-component
+# habluetooth 10 dropped habluetooth.util.recover_adapter, which an autouse
+# fixture of pytest-homeassistant-custom-component 0.13.375 still patches.
+# Remove once a release of the plugin no longer needs it.
+habluetooth<10
 # Independent reference for packets and passcodes, not used at runtime.
 aprslib>=0.7.2
